@@ -1,47 +1,38 @@
+import os
 import numpy as np
 import gzip
 
-def load_emnist_images(filename):
+def load_emnist_raw(filename):
     """
-    Read .gz compressed file containing EMNIST images.
+    read .gz compressed file containing EMNIST images and return them as uint8.
     """
-    # TODO: Use gzip.open to read file in 'rb' mode
-    # TODO: Use np.frombuffer to read data, remember to set offset=16 to skip the ubyte image file header
-    # TODO: Reshape the read 1D array into a 3D array of shape (-1, 28, 28)
-    # TODO: Rotate image 90 degrees using np.rot90(data, k=1, axes=(2, 1))
-    # TODO: Flip image using np.flip(data, axis=2)
-    # TODO: Reshape again to (-1, 784)
-    # TODO: Return the transposed matrix (.T) and divide by 255.0 for normalization. Expected shape: (784, m)
-
     with gzip.open(filename, 'rb') as f:
-        data = np.frombuffer(f.read(), dtype=np.uint8, offset=16)  # type: ignore
+        data = np.frombuffer(f.read(), dtype=np.uint8, offset=16) 
     data = data.reshape(-1, 28, 28)
+    # EMNIST images are stored transposed: rotate + flip == transpose -> upright image
     data = np.rot90(data, k = 1, axes = (2, 1))
     data = np.flip(data, axis = 2)
-    data = data.reshape(-1, 784)
-    return data.T / 255.0
+    return np.ascontiguousarray(data.reshape(-1, 784))
+
+def load_emnist_images(filename):
+    """
+    read .gz compressed file containing EMNIST images.
+    returns a normalized float matrix of shape (784, m).
+    """
+    return load_emnist_raw(filename).T / 255.0
 
 def load_emnist_labels(filename):
     """
-    Read .gz compressed file containing labels.
+    read .gz compressed file containing labels.
     """
-    # TODO: Use gzip.open to read file in 'rb' mode
-    # TODO: Use np.frombuffer to read data, set offset=8 to skip the label file header
-    # TODO: Return 1D label array. Expected shape: (m,)
-
     with gzip.open(filename, 'rb') as f:
-        data = np.frombuffer(f.read(), dtype=np.uint8, offset=8)  # type: ignore
+        data = np.frombuffer(f.read(), dtype=np.uint8, offset=8)
     return data
 
 def load_mapping(filename):
     """
-    Read emnist-balanced-mapping.txt to map from class index to ASCII character.
+    read emnist-balanced-mapping.txt to map from class index to ASCII character
     """
-    # TODO: Open mapping.txt file
-    # TODO: Read line by line, extract column 1 (index) and column 2 (ASCII code)
-    # TODO: Use chr(int(ascii_code)) to convert the numeric code to a character
-    # TODO: Save to `mapping` dictionary and return it
-    
     mapping = {}
     with open(filename, 'r') as f:
         for line in f:
@@ -49,3 +40,45 @@ def load_mapping(filename):
             if len(val) >= 2:
                 mapping[val[0]] = chr(val[1])
     return mapping
+
+def split_paths(data_dir, split):
+    """
+    return (images_path, labels_path) of an EMNIST Balanced split ('train' or 'test').
+    """
+    return (os.path.join(data_dir, f"emnist-balanced-{split}-images-idx3-ubyte.gz"),
+            os.path.join(data_dir, f"emnist-balanced-{split}-labels-idx1-ubyte.gz"))
+
+def load_split(data_dir, split):
+    """
+    load one split as raw arrays: X uint8 (m, 784), Y uint8 (m,).
+    returns (None, None) if the files of that split are missing.
+    """
+    img_path, lbl_path = split_paths(data_dir, split)
+    if not (os.path.exists(img_path) and os.path.exists(lbl_path)):
+        return None, None
+    X = load_emnist_raw(img_path)
+    Y = load_emnist_labels(lbl_path)
+    if X.shape[0] != Y.shape[0]:
+        raise ValueError(f"{split}: {X.shape[0]} images but {Y.shape[0]} labels")
+    return X, Y
+
+def train_val_split(X, Y, val_ratio, seed=42):
+    """
+    stratified split
+    """
+    if val_ratio <= 0:
+        return X, Y, None, None
+    rng = np.random.default_rng(seed)
+    val_idx = []
+    for c in np.unique(Y):
+        idx = np.flatnonzero(Y == c)
+        rng.shuffle(idx)
+        val_idx.append(idx[:int(round(len(idx) * val_ratio))])
+    val_idx = np.sort(np.concatenate(val_idx))
+    mask = np.ones(len(Y), dtype=bool)
+    mask[val_idx] = False
+    return X[mask], Y[mask], X[val_idx], Y[val_idx]
+
+def to_input(X_raw, dtype=np.float32):
+    """uint8 rows (b, 784) -> normalized model input of shape (784, b)."""
+    return X_raw.T.astype(dtype) / 255.0
