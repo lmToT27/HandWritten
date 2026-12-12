@@ -17,5 +17,8 @@ dataset/*.gz
 dataset/*.zip
 
 saved_models/*.npz
+# keep the final trained weights in the repo
+!saved_models/mlp_weights.npz
+!saved_models/cnn_weights.npz
 
 *.log

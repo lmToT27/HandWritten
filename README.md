@@ -281,15 +281,17 @@ multiplication. Backpropagation through every layer was checked against numerica
 
 ### Results
 
-Accuracy on the EMNIST Balanced test set (18,800 images):
+Trained with the default settings (`python main.py --mode train --model mlp|cnn`); these runs produced the
+weights in `saved_models/`. Accuracy is measured on the EMNIST Balanced test set (18,800 images):
 
-| Model | Parameters | Test accuracy | Time per epoch (2-core CPU) |
-|---|---|---|---|
-| MLP | 213,039 | 84.38% (current `mlp_weights.npz`) | ~3 s |
-| CNN | 211,695 | 87.81% (15 epochs, default settings) | ~40 s |
+| Model | Parameters | Epochs run | Best epoch (val acc) | Test accuracy | Time per epoch |
+|---|---|---|---|---|---|
+| MLP | 213,039 | 32 (early stopping) | 24 (84.44%) | 84.38% | ~4 s |
+| CNN | 211,695 | 15 | 15 (88.46%) | 87.90% | ~110 s |
 
 With almost the same number of parameters, the CNN is more accurate because its convolutions look at local
-patches and share their weights across the image. Results can vary slightly between machines.
+patches and share their weights across the image. The CNN was still improving at epoch 15, so
+`--epochs 25` may gain a little more. Times depend on the CPU and the NumPy build.
 
 ### Adding a New Model
 
