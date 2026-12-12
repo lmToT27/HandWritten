@@ -1,8 +1,8 @@
 import numpy as np
 import os
 import time
-# TODO: Import functions from src.model (init_params, forward_prop, backward_prop)
-from src.model import init_params, forward_prop, backward_prop
+# TODO: Import functions from src.mlp.model (init_params, forward_prop, backward_prop)
+from src.mlp.model import init_params, forward_prop, backward_prop
 # TODO: Import data loading functions from src.data_loader
 from src.data_loader import load_split, train_val_split, to_input
 # TODO: Import optimizer
@@ -10,7 +10,7 @@ from src.optimizers import make_optimizer
 
 
 # DATA PATH
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # src/mlp/train.py -> repo root
 DATA_DIR = os.path.join(ROOT, "dataset")
 SAVE_PATH = os.path.join(ROOT, "saved_models", "mlp_weights.npz")
 

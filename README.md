@@ -1,11 +1,11 @@
 # EMNIST Handwritten Character Recognition — Pure NumPy
 
-An **Introduction to Artificial Intelligence** coursework project that implements a **Multi-Layer Perceptron (MLP)** neural network entirely from scratch using **NumPy**.
+An **Introduction to Artificial Intelligence** coursework project that implements two neural networks — a **Multi-Layer Perceptron (MLP)** and a **Convolutional Neural Network (CNN)** — entirely from scratch using **NumPy**.
 
 The project performs handwritten character recognition using the **EMNIST Balanced** dataset, supporting **47 character classes**, including digits and English letters.
 
 > **No Deep Learning frameworks are used.**  
-> The neural network, forward propagation, backpropagation, gradient descent, and activation functions are implemented using mathematical operations with NumPy.
+> The neural networks, convolution, pooling, forward propagation, backpropagation, optimizers, and activation functions are implemented using mathematical operations with NumPy.
 
 ---
 
@@ -27,8 +27,13 @@ The project performs handwritten character recognition using the **EMNIST Balanc
   - Based on the EMNIST Balanced dataset
   - Supports digits and English alphabet characters
 
+- **Two Models**
+  - `--model mlp`: the original MLP (784 → 256 → 47)
+  - `--model cnn`: a small CNN (2 convolution blocks + 2 dense layers)
+  - Each model lives in its own folder (`src/mlp/`, `src/cnn/`) and exposes the same two functions, `train_model()` and `predict_image()`
+
 - **Command-Line Interface**
-  - Easily switch between training and inference modes
+  - Easily switch between training and inference modes, and between models
   - Simple commands for running the project
 
 - **Real-World Inference**
@@ -40,22 +45,35 @@ The project performs handwritten character recognition using the **EMNIST Balanc
 ## Project Structure
 
 ```text
-emnist_project/
+HandWritten/
 ├── dataset/
 │   ├── emnist-balanced-train-images-idx3-ubyte.gz
 │   ├── emnist-balanced-train-labels-idx1-ubyte.gz
+│   ├── emnist-balanced-test-images-idx3-ubyte.gz
+│   ├── emnist-balanced-test-labels-idx1-ubyte.gz
 │   └── emnist-balanced-mapping.txt
 │
 ├── saved_models/
-│   └── mlp_weights.npz
+│   ├── mlp_weights.npz
+│   └── cnn_weights.npz
 │
 ├── src/
-│   ├── data_loader.py      # Data loading and preprocessing
-│   ├── model.py            # MLP architecture and mathematical logic
-│   ├── train.py            # Training loop, loss, and accuracy
-│   └── predict.py          # Inference on user-provided images
+│   ├── data_loader.py      # Reads EMNIST, train/validation split (shared)
+│   ├── optimizers.py       # SGD, Momentum, Adam (shared)
+│   ├── preprocess.py       # Image preprocessing and result display for inference (shared)
+│   │
+│   ├── mlp/                # Multi-Layer Perceptron
+│   │   ├── model.py        # Forward / backward propagation
+│   │   ├── train.py        # Training loop for the MLP
+│   │   └── predict.py      # Inference with the MLP
+│   │
+│   └── cnn/                # Convolutional Neural Network
+│       ├── layers.py       # Conv2D, MaxPool2D, Dense, ReLU, Dropout, Reshape, Flatten
+│       ├── model.py        # CNN built from the layers, save / load
+│       ├── train.py        # Training loop for the CNN
+│       └── predict.py      # Inference with the CNN
 │
-├── main.py                 # Main CLI entry point
+├── main.py                 # Main CLI entry point (--mode, --model)
 ├── requirements.txt        # Python dependencies
 ├── .gitignore              # Git ignore rules
 └── README.md               # Project documentation
@@ -68,8 +86,8 @@ emnist_project/
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/your-username/emnist_project.git
-cd emnist_project
+git clone https://github.com/lmToT27/HandWritten.git
+cd HandWritten
 ```
 
 ### 2. Install Dependencies
@@ -94,6 +112,8 @@ The following files are required:
 dataset/
 ├── emnist-balanced-train-images-idx3-ubyte.gz
 ├── emnist-balanced-train-labels-idx1-ubyte.gz
+├── emnist-balanced-test-images-idx3-ubyte.gz     # used for the final test accuracy
+├── emnist-balanced-test-labels-idx1-ubyte.gz
 └── emnist-balanced-mapping.txt
 ```
 
@@ -103,21 +123,35 @@ dataset/
 
 ## Usage
 
+Every command takes `--model mlp` (default) or `--model cnn`.
+
 ### 1. Train the Model
 
-Start the training process with:
-
 ```bash
-python main.py --mode train
+python main.py --mode train                 # MLP
+python main.py --mode train --model cnn     # CNN
 ```
 
-During training, the program will periodically display the current loss and accuracy.
-
-Once training is completed, the trained model weights will automatically be saved to:
+Each epoch prints the train loss/accuracy and the validation loss/accuracy (10% of the training set).
+The best epoch is kept (early stopping), its weights are saved, and the accuracy on the test set is printed at the end:
 
 ```text
-saved_models/mlp_weights.npz
+saved_models/mlp_weights.npz     # --model mlp
+saved_models/cnn_weights.npz     # --model cnn
 ```
+
+Optional training settings (options that are not given keep the defaults of the chosen model):
+
+```bash
+python main.py --mode train --model cnn --epochs 20 --batch-size 128 --optimizer adam --lr 1e-3
+```
+
+| Option | MLP default | CNN default |
+|---|---|---|
+| `--epochs` | 50 | 15 |
+| `--batch-size` | 256 | 128 |
+| `--optimizer` | adam | adam |
+| `--lr` | 1e-3 (adam) | 1e-3 (adam) |
 
 ---
 
@@ -147,21 +181,25 @@ Save the image as a `.png` file and run:
 
 ```bash
 python main.py --mode test --image path/to/your_image.png
+python main.py --mode test --model cnn --image path/to/your_image.png
 ```
 
 Example:
 
 ```bash
-python main.py --mode test --image examples/A.png
+python main.py --mode test --model cnn --image examples/A.png
 ```
 
-The model will preprocess the image and output its predicted character.
+The image is cropped, centred and resized like the EMNIST images, then the model prints its predicted character
+and the similar-looking characters it hesitated between.
 
 ---
 
 ## Model Architecture
 
-The project uses a **Multi-Layer Perceptron (MLP)** implemented entirely with NumPy.
+Two models are available, both implemented entirely with NumPy.
+
+### MLP (`--model mlp`)
 
 The general pipeline is:
 
@@ -221,6 +259,43 @@ where:
 - `L` — loss function
 - `η` — learning rate
 
+### CNN (`--model cnn`)
+
+```text
+Input (batch, 784) → reshape (batch, 28, 28, 1)
+     │
+Conv 3×3, 16 filters → ReLU → MaxPool 2×2        28×28 → 14×14        160 params
+     │
+Conv 3×3, 32 filters → ReLU → MaxPool 2×2        14×14 → 7×7        4,640 params
+     │
+Flatten 7 × 7 × 32 = 1568
+     │
+Fully Connected 1568 → 128 → ReLU → Dropout 0.25                    200,832 params
+     │
+Fully Connected 128 → 47 → Softmax                                    6,063 params
+                                                          Total:    211,695 params
+```
+
+Convolutions use **im2col**: each 3×3 patch becomes a row of a matrix, so a convolution is a single matrix
+multiplication. Backpropagation through every layer was checked against numerical gradients.
+
+### Results
+
+Accuracy on the EMNIST Balanced test set (18,800 images):
+
+| Model | Parameters | Test accuracy | Time per epoch (2-core CPU) |
+|---|---|---|---|
+| MLP | 213,039 | 84.38% (current `mlp_weights.npz`) | ~3 s |
+| CNN | 211,695 | 87.81% (15 epochs, default settings) | ~40 s |
+
+With almost the same number of parameters, the CNN is more accurate because its convolutions look at local
+patches and share their weights across the image. Results can vary slightly between machines.
+
+### Adding a New Model
+
+1. Create a folder `src/<name>/` whose `__init__.py` exposes `train_model()` and `predict_image(image_path)`.
+2. Add `<name>` to the `--model` choices in `main.py` and import it in the matching branch.
+
 ---
 
 ## Dataset
@@ -256,7 +331,7 @@ Each input pixel is normalized before being passed to the neural network.
 | Python | Main programming language |
 | NumPy | Matrix operations and neural network implementation |
 | EMNIST Balanced | Handwritten character dataset |
-| Pillow | Image preprocessing and inference |
+| OpenCV | Image preprocessing and inference |
 | Git | Version control |
 
 ---
@@ -281,6 +356,7 @@ The main concepts covered include:
 - Data preprocessing
 - Feature normalization
 - Matrix multiplication
+- Convolution (im2col) and max pooling
 - Forward propagation
 - Activation functions
 - Softmax classification
