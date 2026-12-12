@@ -3,8 +3,8 @@ import argparse
 
 def main():
     parser = argparse.ArgumentParser(description="EMNIST Handwritten Recognition System using NumPy")
-    parser.add_argument('--mode', type=str, choices=['train', 'test'], required=True,
-                        help="Select 'train' to train the model or 'test' to predict an image")
+    parser.add_argument('--mode', type=str, choices=['train', 'test', 'app', 'ui'], default='app',
+                        help="Select 'app'/'ui' to open the drawing GUI, 'train' to train, or 'test' to predict an image")
     parser.add_argument('--model', type=str, choices=['mlp', 'cnn'], default='mlp',
                         help="Which model to train / use (default: mlp)")
     parser.add_argument('--image', type=str, default=None,
@@ -17,6 +17,11 @@ def main():
     parser.add_argument('--batch-size', type=int, default=None)
 
     args = parser.parse_args()
+
+    if args.mode in ('app', 'ui'):
+        from src.app import run_app
+        run_app()
+        return
 
     # import only the chosen model: an unfinished CNN does not break the MLP and vice versa
     if args.model == 'mlp':

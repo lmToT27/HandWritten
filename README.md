@@ -40,6 +40,11 @@ The project performs handwritten character recognition using the **EMNIST Balanc
   - Predict characters from user-provided `.png` images
   - Supports images drawn using tools such as Microsoft Paint or Excalidraw
 
+- **Interactive Drawing GUI (Tkinter)**
+  - Draw characters directly with the mouse and watch predictions update in real time
+  - Side-by-side live comparison of **CNN** and **MLP** (predicted character, confidence, inference latency, and Top-8 probability bars)
+  - Live `28 × 28` EMNIST-normalized input preview, right-click eraser, stroke undo (`Ctrl+Z`), clear (`Esc`), and external image loader
+
 ---
 
 ## Project Structure
@@ -58,6 +63,7 @@ HandWritten/
 │   └── cnn_weights.npz
 │
 ├── src/
+│   ├── app.py              # Interactive Tkinter GUI comparing MLP and CNN live
 │   ├── data_loader.py      # Reads EMNIST, train/validation split (shared)
 │   ├── optimizers.py       # SGD, Momentum, Adam (shared)
 │   ├── preprocess.py       # Image preprocessing and result display for inference (shared)
@@ -192,6 +198,26 @@ python main.py --mode test --model cnn --image examples/A.png
 
 The image is cropped, centred and resized like the EMNIST images, then the model prints its predicted character
 and the similar-looking characters it hesitated between.
+
+---
+
+### 3. Interactive Drawing GUI (Live MLP vs CNN)
+
+Launch the desktop drawing interface to test handwriting interactively and compare both models side by side:
+
+```bash
+python main.py --mode app
+```
+
+*(Running `python main.py` without arguments or `python main.py --mode ui` also opens the GUI. Tkinter ships built-in with standard Python on Windows/macOS, so no extra package installation is needed.)*
+
+**Controls & Features:**
+- **Left mouse drag**: Draw strokes on the canvas (predictions update live as you write)
+- **Right mouse drag**: Eraser tool
+- **`Ctrl + Z` / `Esc`**: Undo last stroke / Clear canvas
+- **Open Image (`Mở ảnh...`)**: Load any `.png` / `.jpg` image file from disk to inspect both models' predictions visually
+- **EMNIST Stroke Normalization & `28 × 28` Preview**: Automatically normalizes stroke thickness, crops, centers, and displays the exact `28 × 28` input tensor seen by both networks
+- **Side-by-Side Comparison Cards**: Displays the top predicted character (highlighting EMNIST merged upper/lowercase classes such as `O / o`), confidence score, inference time (`ms`), Top-8 class probability bars for **CNN** and **MLP**, and an agreement indicator badge
 
 ---
 
@@ -334,6 +360,7 @@ Each input pixel is normalized before being passed to the neural network.
 | NumPy | Matrix operations and neural network implementation |
 | EMNIST Balanced | Handwritten character dataset |
 | OpenCV | Image preprocessing and inference |
+| Tkinter | Interactive live drawing GUI (`--mode app`) |
 | Git | Version control |
 
 ---
