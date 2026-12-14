@@ -54,6 +54,7 @@ BAR_TRACK = "#E2E8F0"
 BAR_OTHER = "#94A3B8"
 
 TOP_K = 8
+READY_TEXT = "Ready — Draw one character"
 
 
 def enable_windows_hidpi():
@@ -175,7 +176,7 @@ class ModelPredictor:
             except Exception as exc:
                 self.cnn_error = str(exc)
         else:
-            self.cnn_error = f"Chưa có file {os.path.basename(CNN_WEIGHTS_PATH)}"
+            self.cnn_error = f"Missing checkpoint: {os.path.basename(CNN_WEIGHTS_PATH)}"
 
         if os.path.exists(MLP_WEIGHTS_PATH):
             try:
@@ -184,7 +185,7 @@ class ModelPredictor:
             except Exception as exc:
                 self.mlp_error = str(exc)
         else:
-            self.mlp_error = f"Chưa có file {os.path.basename(MLP_WEIGHTS_PATH)}"
+            self.mlp_error = f"Missing checkpoint: {os.path.basename(MLP_WEIGHTS_PATH)}"
 
     def predict_cnn(self, img28):
         if self.cnn_model is None:
@@ -244,7 +245,7 @@ class ModelResultCard:
 
         left_hero = tk.Frame(hero, bg=soft_bg)
         left_hero.pack(side="left", fill="y")
-        tk.Label(left_hero, text="ĐÁP ÁN DỰ ĐOÁN", font=("Segoe UI", 8, "bold"), fg=accent_dark, bg=soft_bg).pack(
+        tk.Label(left_hero, text="PREDICTION", font=("Segoe UI", 8, "bold"), fg=accent_dark, bg=soft_bg).pack(
             anchor="w"
         )
         self.big_char_lbl = tk.Label(
@@ -253,7 +254,7 @@ class ModelResultCard:
         self.big_char_lbl.pack(anchor="w", pady=(px(1), 0))
         self.meta_lbl = tk.Label(
             left_hero,
-            text=error_msg if error_msg else "Vẽ ký tự để xem kết quả",
+            text=error_msg if error_msg else "Draw a character to see its prediction",
             font=("Segoe UI", 9),
             fg="#DC2626" if error_msg else TEXT_MUTED,
             bg=soft_bg,
@@ -262,7 +263,7 @@ class ModelResultCard:
 
         right_hero = tk.Frame(hero, bg=soft_bg)
         right_hero.pack(side="right", anchor="center")
-        tk.Label(right_hero, text="TỈ LỆ TỰ TIN", font=("Segoe UI", 8, "bold"), fg=TEXT_MUTED, bg=soft_bg).pack(
+        tk.Label(right_hero, text="CONFIDENCE", font=("Segoe UI", 8, "bold"), fg=TEXT_MUTED, bg=soft_bg).pack(
             anchor="e"
         )
         self.conf_lbl = tk.Label(
@@ -273,7 +274,7 @@ class ModelResultCard:
         # Probability bars section
         tk.Label(
             body,
-            text=f"Phân bố xác suất (Top {TOP_K} lớp cao nhất)",
+            text=f"Top {TOP_K} class probabilities",
             font=("Segoe UI", 9, "bold"),
             fg=TEXT_MAIN,
             bg=BG_CARD,
@@ -301,7 +302,7 @@ class ModelResultCard:
         if self.error_msg:
             self.meta_lbl.config(text=self.error_msg, fg="#DC2626")
         else:
-            self.meta_lbl.config(text="Đang chờ nét vẽ...", fg=TEXT_MUTED)
+            self.meta_lbl.config(text="Waiting for a drawing…", fg=TEXT_MUTED)
         self._draw_empty_bars()
 
     def update_prediction(self, probs, mapping, dt_ms):
@@ -317,9 +318,9 @@ class ModelResultCard:
         self.big_char_lbl.config(text=display_char_label(top_ch))
         self.conf_lbl.config(text=f"{top_prob * 100:.1f}%")
         self.time_lbl.config(text=f"{dt_ms:.2f} ms")
-        merged_note = " (gộp hoa/thường)" if top_ch in MERGED_CASE else ""
+        merged_note = " (merged letter case)" if top_ch in MERGED_CASE else ""
         self.meta_lbl.config(
-            text=f"Lớp #{top_idx}  •  ASCII {ord(top_ch)}{merged_note}",
+            text=f"Class #{top_idx}  •  ASCII {ord(top_ch)}{merged_note}",
             fg=TEXT_MUTED,
         )
 
@@ -448,14 +449,14 @@ class HandwritingRecognitionApp:
         title_box.pack(side="left")
         tk.Label(
             title_box,
-            text="Nhận Diện Chữ Viết Tay EMNIST  •  Pure NumPy",
+            text="EMNIST Handwritten Character Recognition",
             font=("Segoe UI", 14, "bold"),
             fg="#F8FAFC",
             bg=BG_HEADER,
         ).pack(anchor="w")
         tk.Label(
             title_box,
-            text="Vẽ trực tiếp bằng chuột để so sánh xác suất dự đoán thời gian thực giữa CNN và MLP (47 lớp ký tự)",
+            text="Draw a character to compare CNN and MLP predictions across 47 classes.",
             font=("Segoe UI", 9),
             fg=TEXT_SUBTLE,
             bg=BG_HEADER,
@@ -463,7 +464,7 @@ class HandwritingRecognitionApp:
 
         self.badge_lbl = tk.Label(
             header,
-            text="Sẵn sàng — Hãy vẽ 1 ký tự vào bảng",
+            text=READY_TEXT,
             font=("Segoe UI", 10, "bold"),
             fg="#E2E8F0",
             bg="#1E293B",
@@ -484,12 +485,12 @@ class HandwritingRecognitionApp:
 
         pad_hdr = tk.Frame(left_card, bg=BG_CARD)
         pad_hdr.pack(fill="x", pady=(0, px(8)))
-        tk.Label(pad_hdr, text="Bảng vẽ tay", font=("Segoe UI", 12, "bold"), fg=TEXT_MAIN, bg=BG_CARD).pack(
+        tk.Label(pad_hdr, text="Drawing canvas", font=("Segoe UI", 12, "bold"), fg=TEXT_MAIN, bg=BG_CARD).pack(
             side="left"
         )
         tk.Label(
             pad_hdr,
-            text="Chuột trái: Vẽ  •  Chuột phải: Tẩy",
+            text="Left drag to draw  •  Right drag to erase",
             font=("Segoe UI", 9),
             fg=TEXT_MUTED,
             bg=BG_CARD,
@@ -512,20 +513,20 @@ class HandwritingRecognitionApp:
         btn_row.pack(fill="x", pady=(px(10), px(6)))
 
         self._make_button(
-            btn_row, "Xóa bảng (Esc)", self.clear_canvas, bg="#FEE2E2", fg="#B91C1C", active_bg="#FECACA"
+            btn_row, "Clear (Esc)", self.clear_canvas, bg="#FEE2E2", fg="#B91C1C", active_bg="#FECACA"
         ).pack(side="left", fill="x", expand=True, padx=(0, px(5)))
         self._make_button(
-            btn_row, "Hoàn tác (Ctrl+Z)", self.undo_stroke, bg="#F1F5F9", fg="#334155", active_bg="#E2E8F0"
+            btn_row, "Undo (Ctrl+Z)", self.undo_stroke, bg="#F1F5F9", fg="#334155", active_bg="#E2E8F0"
         ).pack(side="left", fill="x", expand=True, padx=px(5))
         self._make_button(
-            btn_row, "Mở ảnh...", self.open_image_file, bg="#E0E7FF", fg="#1E40AF", active_bg="#C7D2FE"
+            btn_row, "Open image…", self.open_image_file, bg="#E0E7FF", fg="#1E40AF", active_bg="#C7D2FE"
         ).pack(side="left", fill="x", expand=True, padx=(px(5), 0))
 
         # Brush & Stroke Normalization Settings
         opt_row = tk.Frame(left_card, bg=BG_CARD)
         opt_row.pack(fill="x", pady=(px(2), px(8)))
 
-        tk.Label(opt_row, text="Cỡ nét:", font=("Segoe UI", 9), fg=TEXT_MUTED, bg=BG_CARD).pack(side="left")
+        tk.Label(opt_row, text="Stroke width", font=("Segoe UI", 9), fg=TEXT_MUTED, bg=BG_CARD).pack(side="left")
         brush_scale = tk.Scale(
             opt_row,
             from_=10,
@@ -543,7 +544,7 @@ class HandwritingRecognitionApp:
 
         norm_chk = tk.Checkbutton(
             opt_row,
-            text="Chuẩn hóa nét EMNIST",
+            text="Normalize stroke width",
             variable=self.normalize_stroke_var,
             command=self.run_prediction,
             font=("Segoe UI", 9),
@@ -574,7 +575,7 @@ class HandwritingRecognitionApp:
         p_text.pack(side="left", fill="both", expand=True)
         tk.Label(
             p_text,
-            text="Ảnh 28×28 đưa vào 2 Model",
+            text="28×28 input to both models",
             font=("Segoe UI", 9, "bold"),
             fg=TEXT_MAIN,
             bg="#F8FAFC",
@@ -582,7 +583,7 @@ class HandwritingRecognitionApp:
         ).pack(fill="x")
         tk.Label(
             p_text,
-            text="Tự cắt viền, căn giữa khung 28×28\nvà làm mượt biên giống tập EMNIST.\n(15 chữ thường c,i,j,k,l,m,o,p,s,u,v,w,x,y,z\nđược EMNIST gộp chung với chữ hoa)",
+            text="The drawing is cropped, centered,\nand smoothed to match EMNIST inputs.\nSome uppercase and lowercase letters\nshare a class.",
             font=("Segoe UI", 8),
             fg=TEXT_MUTED,
             bg="#F8FAFC",
@@ -597,11 +598,17 @@ class HandwritingRecognitionApp:
         right_area.columnconfigure(1, weight=1, uniform="model_col")
         right_area.rowconfigure(0, weight=1)
 
+        cnn_model = self.predictor.cnn_model
+        cnn_subtitle = "Conv2D 3×3 + MaxPool"
+        if cnn_model is not None:
+            conv_layers = cnn_model.config.get("conv_layers", 2)
+            cnn_subtitle = f"{conv_layers} convolution layers (3×3), max pooling"
+
         self.cnn_card = ModelResultCard(
             right_area,
             px=self.px,
             title="CNN  (Convolutional)",
-            subtitle="2 khối Conv2D 3×3 + MaxPool  •  Test Acc: 87.90%",
+            subtitle=cnn_subtitle,
             accent=CNN_ACCENT,
             accent_dark=CNN_ACCENT_DARK,
             soft_bg=CNN_SOFT_BG,
@@ -613,8 +620,8 @@ class HandwritingRecognitionApp:
         self.mlp_card = ModelResultCard(
             right_area,
             px=self.px,
-            title="MLP  (Multi-Layer Perceptron)",
-            subtitle="Dense 784 → 256 → 47  •  Test Acc: 84.38%",
+            title="MLP  (Fully connected)",
+            subtitle="Dense 784 → 256 → 47",
             accent=MLP_ACCENT,
             accent_dark=MLP_ACCENT_DARK,
             soft_bg=MLP_SOFT_BG,
@@ -760,11 +767,11 @@ class HandwritingRecognitionApp:
         self._update_preview(None)
         self.cnn_card.reset()
         self.mlp_card.reset()
-        self.badge_lbl.config(text="Sẵn sàng — Hãy vẽ 1 ký tự vào bảng", fg="#E2E8F0", bg="#1E293B")
+        self.badge_lbl.config(text=READY_TEXT, fg="#E2E8F0", bg="#1E293B")
 
     def open_image_file(self):
         path = filedialog.askopenfilename(
-            title="Chọn ảnh chữ viết tay để dự đoán",
+            title="Open a handwritten character image",
             filetypes=[("Image files", "*.png *.jpg *.jpeg *.bmp *.webp"), ("All files", "*.*")],
         )
         if not path:
@@ -773,9 +780,9 @@ class HandwritingRecognitionApp:
             raw = np.fromfile(path, dtype=np.uint8)
             gray = cv2.imdecode(raw, cv2.IMREAD_GRAYSCALE)
             if gray is None:
-                raise ValueError("Không đọc được định dạng ảnh.")
+                raise ValueError("The image format could not be read.")
         except Exception as exc:
-            messagebox.showerror("Lỗi đọc ảnh", f"Không thể mở ảnh:\n{exc}")
+            messagebox.showerror("Image error", f"Could not open the image.\n{exc}")
             return
 
         if float(np.mean(gray)) > 127.0:
@@ -837,7 +844,7 @@ class HandwritingRecognitionApp:
         if img28 is None:
             self.cnn_card.reset()
             self.mlp_card.reset()
-            self.badge_lbl.config(text="Sẵn sàng — Hãy vẽ 1 ký tự vào bảng", fg="#E2E8F0", bg="#1E293B")
+            self.badge_lbl.config(text=READY_TEXT, fg="#E2E8F0", bg="#1E293B")
             return
 
         cnn_probs, cnn_ms = self.predictor.predict_cnn(img28)
@@ -851,13 +858,13 @@ class HandwritingRecognitionApp:
             mlp_ch = self.predictor.mapping[int(np.argmax(mlp_probs))]
             if cnn_ch == mlp_ch:
                 self.badge_lbl.config(
-                    text=f"✓ Cả 2 model cùng dự đoán:  {display_char_label(cnn_ch)}",
+                    text=f"✓ Both models predict {display_char_label(cnn_ch)}",
                     fg="#ECFDF5",
                     bg="#059669",
                 )
             else:
                 self.badge_lbl.config(
-                    text=f"⚡ Khác dự đoán:  CNN → {display_char_label(cnn_ch)}   |   MLP → {display_char_label(mlp_ch)}",
+                    text=f"Models disagree  •  CNN {display_char_label(cnn_ch)}  |  MLP {display_char_label(mlp_ch)}",
                     fg="#FFFBEB",
                     bg="#D97706",
                 )

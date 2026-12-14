@@ -236,7 +236,7 @@ Running `python main.py` without arguments or `python main.py --mode ui` also op
 - **Left mouse drag**: Draw strokes on the canvas (predictions update live as you write)
 - **Right mouse drag**: Eraser tool
 - **`Ctrl + Z` / `Esc`**: Undo last stroke / Clear canvas
-- **Open Image (`Mở ảnh...`)**: Load any `.png` / `.jpg` image file from disk to inspect both models' predictions visually
+- **Open image**: Load a `.png` or `.jpg` image to inspect both models' predictions
 - **EMNIST Stroke Normalization & `28 × 28` Preview**: Automatically normalizes stroke thickness, crops, centers, and displays the exact `28 × 28` input tensor seen by both networks
 - **Side-by-Side Comparison Cards**: Displays the top predicted character (highlighting EMNIST merged upper/lowercase classes such as `O / o`), confidence score, inference time (`ms`), Top-8 class probability bars for **CNN** and **MLP**, and an agreement indicator badge
 
