@@ -1,7 +1,6 @@
 import os
 
 import numpy as np
-import cv2
 
 from src.data_loader import load_mapping
 
@@ -25,6 +24,8 @@ def preprocess_image(image_path):
     cropped, centred, aspect ratio kept, 2-pixel border.
     Each model reshapes it to its own input: MLP -> (784, 1), CNN -> (1, 784).
     """
+    import cv2
+
     img = cv2.imread(image_path, cv2.IMREAD_GRAYSCALE)
     if img is None:
         raise FileNotFoundError(f"Cannot read image: {image_path}")

@@ -36,8 +36,9 @@ class Dense(Layer):
 
     def forward(self, x, training=False):
         self.x = x
-        # TODO: return x @ W + b
-        return x @ self.W + self.b
+        out = x @ self.W
+        out += self.b
+        return out
 
     def backward(self, d, need_dx=True):
         self.dW = self.x.T @ d
@@ -109,10 +110,11 @@ class Conv2D(Layer):
     """
     param_keys = ("W", "b")
 
-    def __init__(self, in_ch, out_ch, k, rng, dtype=np.float32, name="conv"):
+    def __init__(self, in_ch, out_ch, k, rng, dtype=np.float32, name="conv", *, kernels=None):
         if k % 2 == 0:
             raise ValueError("kernel size must be odd for 'same' padding")
         self.name, self.k = name, k
+        self.kernels = kernels
         fan_in = in_ch * k * k
         self.W = (rng.standard_normal((out_ch, in_ch, k, k)) * np.sqrt(2.0 / fan_in)).astype(dtype)
         self.b = np.zeros(out_ch, dtype)
@@ -121,18 +123,38 @@ class Conv2D(Layer):
         n, h, w, c = x.shape
         p = self.k // 2
         xp = np.pad(x, ((0, 0), (p, p), (p, p), (0, 0)))
-        win = sliding_window_view(xp, (self.k, self.k), axis=(1, 2)) 
-        self.cols = win.reshape(n * h * w, c * self.k * self.k)       
         self.x_shape = x.shape
-        out = self.cols @ self.W.reshape(self.W.shape[0], -1).T + self.b
+        if self.kernels is None:
+            win = sliding_window_view(xp, (self.k, self.k), axis=(1, 2))
+            self.cols = win.reshape(n * h * w, c * self.k * self.k)
+            weights = self.W.reshape(self.W.shape[0], -1)
+        else:
+            patches = np.empty((n, h, w, self.k, self.k, c), dtype=x.dtype)
+            self.kernels.pack_patches(xp, patches)
+            self.cols = patches.reshape(n * h * w, -1)
+            # Channels are adjacent in the packed columns. Keep the checkpoint layout unchanged.
+            weights = np.ascontiguousarray(self.W.transpose(0, 2, 3, 1)).reshape(self.W.shape[0], -1)
+            self.packed_weights = weights
+        out = self.cols @ weights.T
+        out += self.b
         return out.reshape(n, h, w, -1)
 
     def backward(self, d, need_dx=True):
         n, h, w, c = self.x_shape
         k, p = self.k, self.k // 2
         d2 = d.reshape(-1, self.W.shape[0])
-        self.dW = (d2.T @ self.cols).reshape(self.W.shape)
+        gradients = d2.T @ self.cols
         self.db = d2.sum(axis=0)
+        if self.kernels is not None:
+            self.dW = np.ascontiguousarray(gradients.reshape(-1, k, k, c).transpose(0, 3, 1, 2))
+            if not need_dx:
+                return None
+            patches = (d2 @ self.packed_weights).reshape(n, h, w, k, k, c)
+            dx = np.zeros(self.x_shape, dtype=patches.dtype)
+            self.kernels.add_patch_gradients(patches, dx)
+            return dx
+
+        self.dW = gradients.reshape(self.W.shape)
         if not need_dx:
             return None
         dxp = np.zeros((n, h + 2 * p, w + 2 * p, c), d.dtype)
@@ -150,15 +172,34 @@ class MaxPool2D(Layer):
     """2 x 2 max pooling, stride 2. H and W must be even."""
     SLOTS = ((0, 0), (0, 1), (1, 0), (1, 1))
 
+    def __init__(self, *, relu=False, kernels=None):
+        self.relu = relu
+        self.kernels = kernels
+
     def forward(self, x, training=False):
+        if self.relu and self.kernels is not None:
+            n, h, w, c = x.shape
+            self.x_shape, self.x_dtype = x.shape, x.dtype
+            shape = (n, h // 2, w // 2, c)
+            out = np.empty(shape, dtype=x.dtype)
+            self.winners = np.empty(shape, dtype=np.uint8)
+            self.kernels.relu_pool_forward(x, out, self.winners)
+            return out
+
         self.x = x
         a, b, c, d = (x[:, i::2, j::2, :] for i, j in self.SLOTS)
         self.out = np.maximum(np.maximum(a, b), np.maximum(c, d))
-        return self.out
+        # Max and ReLU commute, so compute ReLU on the smaller pooled result.
+        return np.maximum(self.out, 0) if self.relu else self.out
 
     def backward(self, d, need_dx=True):
-        dx = np.zeros_like(self.x)
-        taken = np.zeros(self.out.shape, bool)
+        if self.relu and self.kernels is not None:
+            dx = np.zeros(self.x_shape, dtype=self.x_dtype)
+            self.kernels.relu_pool_backward(d, self.winners, dx)
+            return dx
+
+        dx = np.empty_like(self.x)
+        taken = self.out <= 0 if self.relu else np.zeros(self.out.shape, bool)
         for i, j in self.SLOTS:
             hit = (self.x[:, i::2, j::2, :] == self.out) & ~taken
             dx[:, i::2, j::2, :] = d * hit
@@ -166,4 +207,4 @@ class MaxPool2D(Layer):
         return dx
 
     def __repr__(self):
-        return "MaxPool2D(2x2)"
+        return "ReLU -> MaxPool2D(2x2)" if self.relu else "MaxPool2D(2x2)"

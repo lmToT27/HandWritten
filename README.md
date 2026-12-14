@@ -1,6 +1,6 @@
 # EMNIST Handwritten Character Recognition — Pure NumPy
 
-**Release v1.0.0.** [Course project report](docs/PROJECT_REPORT.md)
+**Course project.** [Final report for Overleaf](docs/PROJECT_REPORT.tex) · [Original v1.0.0 report](docs/PROJECT_REPORT.md)
 
 An **Introduction to Artificial Intelligence** coursework project that implements two neural networks — a **Multi-Layer Perceptron (MLP)** and a **Convolutional Neural Network (CNN)** — entirely from scratch using **NumPy**.
 
@@ -145,7 +145,7 @@ The best epoch is kept (early stopping), its weights are saved, and the accuracy
 
 ```text
 saved_models/mlp_weights.npz     # --model mlp
-saved_models/cnn_weights.npz     # --model cnn
+saved_models/cnn_2conv_weights.npz  # --model cnn (two-layer training)
 ```
 
 Optional training settings (options that are not given keep the defaults of the chosen model):
@@ -160,6 +160,25 @@ python main.py --mode train --model cnn --epochs 20 --batch-size 128 --optimizer
 | `--batch-size` | 256 | 128 |
 | `--optimizer` | adam | adam |
 | `--lr` | 1e-3 (adam) | 1e-3 (adam) |
+
+#### Three-layer CNN and optional Numba acceleration
+
+Training uses two convolution layers by default. `--conv-layers 3` adds a 32-filter, 3 × 3 convolution with same padding before the second pooling step. The three-layer model has 220,943 parameters. The bundled checkpoint at `saved_models/cnn_weights.npz` contains the final three-layer model. A new three-layer training run saves to `saved_models/cnn_3conv_weights.npz` by default.
+
+```bash
+python main.py --mode train --model cnn --conv-layers 3 --epochs 25
+```
+
+For faster CPU training, install Numba in the same Python environment and enable its optional kernels with `--numba`. Both modes use NumPy arrays and NumPy matrix multiplication. The first accelerated run compiles the kernels and caches them.
+
+```bash
+python -m pip install numba
+OPENBLAS_NUM_THREADS=4 NUMBA_NUM_THREADS=2 python main.py --mode train --model cnn --conv-layers 3 --epochs 25 --numba
+```
+
+For a comparison that isolates depth, use the same settings for both runs except `--conv-layers`. Add `--augment-shift 2` to both runs if you want training-only translations of up to two pixels on either axis. Use `--save-path` to save each experiment separately.
+
+To predict with the bundled three-layer checkpoint, use `python main.py --mode test --model cnn --image path/to/character.png`. Add `--weights saved_models/cnn_3conv_weights.npz` to test a new training run. Checkpoints can be loaded without Numba.
 
 ---
 
@@ -309,15 +328,15 @@ multiplication. Backpropagation through every layer was checked against numerica
 
 ### Results
 
-Trained with the default settings (`python main.py --mode train --model mlp|cnn`); these runs produced the
-weights in `saved_models/`. Accuracy is measured on the EMNIST Balanced test set (18,800 images):
+All three models were evaluated on the same 18,800-image EMNIST Balanced test set.
 
-| Model | Parameters | Epochs run | Best epoch (val acc) | Test accuracy | Time per epoch |
-|---|---|---|---|---|---|
-| MLP | 213,039 | 32 (early stopping) | 24 (84.44%) | 84.38% | ~4 s |
-| CNN | 211,695 | 15 | 15 (88.46%) | 87.90% | ~110 s |
+| Model | Parameters | Best epoch (val acc) | Correct predictions | Test accuracy |
+|---|---:|---|---:|---:|
+| MLP (bundled) | 213,039 | 24 (84.44%) | 15,864 | 84.38% |
+| Two-layer CNN (v1.0.0 baseline) | 211,695 | 15 (88.46%) | 16,526 | 87.90% |
+| Three-layer CNN (bundled) | 220,943 | 8 (88.90%) | 16,600 | **88.30%** |
 
-Re-evaluating the bundled checkpoints gave 15,864 correct predictions for the MLP and 16,526 for the CNN. The CNN gained 3.52 percentage points of test accuracy. Times in the table come from the original training runs and depend on the CPU and NumPy build.
+The three-layer CNN classified 74 more test images correctly than the v1.0.0 CNN. The final report describes the model comparison and error analysis.
 
 ### Adding a New Model
 

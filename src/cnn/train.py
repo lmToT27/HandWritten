@@ -12,6 +12,8 @@ from src.cnn.model import CNN
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA_DIR = os.path.join(ROOT, "dataset")
 SAVE_PATH = os.path.join(ROOT, "saved_models", "cnn_weights.npz")
+BASELINE_SAVE_PATH = os.path.join(ROOT, "saved_models", "cnn_2conv_weights.npz")
+DEEP_SAVE_PATH = os.path.join(ROOT, "saved_models", "cnn_3conv_weights.npz")
 
 DEFAULT_LR = {"sgd": 0.1, "momentum": 0.01, "adam": 1e-3}
 
@@ -19,6 +21,23 @@ DEFAULT_LR = {"sgd": 0.1, "momentum": 0.01, "adam": 1e-3}
 def to_batch(X_raw):
     # uint8 rows (b, 784) -> float32 rows (b, 784) in [0, 1]
     return X_raw.astype(np.float32) / 255.0
+
+def shift_training_images(images, max_shift, rng):
+    """Translate a random half of a batch in expectation, with a zero-filled border."""
+    selected = np.flatnonzero(rng.random(len(images)) < 0.5)
+    if not selected.size:
+        return images
+
+    shifts = rng.integers(-max_shift, max_shift + 1, size=(len(selected), 2))
+    padded = np.pad(images[selected].reshape(-1, 28, 28),
+                    ((0, 0), (max_shift, max_shift), (max_shift, max_shift)))
+    positions = np.arange(28) + max_shift
+    rows = positions[None, :, None] - shifts[:, 0, None, None]
+    cols = positions[None, None, :] - shifts[:, 1, None, None]
+    translated = padded[np.arange(len(selected))[:, None, None], rows, cols]
+    augmented = images.copy()
+    augmented[selected] = translated.reshape(-1, 784)
+    return augmented
 
 def get_predictions(P):
     # P: probabilities (b, 47)
@@ -32,7 +51,7 @@ def cross_entropy(P, Y):
     p = P[np.arange(Y.size), Y]
     return -np.mean(np.log(np.maximum(p, 1e-12)))
 
-def evaluate(model, X, Y, batch_size=1024):
+def evaluate(model, X, Y, batch_size=128):
     loss_sum, correct = 0.0, 0
     for s in range(0, len(Y), batch_size):
         P, yb = model.forward(to_batch(X[s:s + batch_size])), Y[s:s + batch_size]
@@ -43,11 +62,18 @@ def evaluate(model, X, Y, batch_size=1024):
 
 def train_model(optimizer="adam", lr=None, epochs=15, batch_size=128,
                 val_ratio=0.1, patience=4, lr_patience=3, lr_decay=0.5,
-                seed=42, data_dir=DATA_DIR, save_path=SAVE_PATH):
+                seed=42, data_dir=DATA_DIR, save_path=None, *, augment_shift=0,
+                conv_layers=2, use_numba=False):
 
     lr = DEFAULT_LR[optimizer.lower()] if lr is None else lr
     if val_ratio <= 0:
         raise ValueError("val_ratio must be > 0")
+    if not 0 <= augment_shift < 28:
+        raise ValueError("augment_shift must be between 0 and 27")
+    if save_path is None:
+        save_path = DEEP_SAVE_PATH if conv_layers == 3 else BASELINE_SAVE_PATH
+
+    model = CNN(seed=seed, conv_layers=conv_layers, use_numba=use_numba)
 
     print("Loading dataset...")
     X, Y = load_split(data_dir, "train")
@@ -58,15 +84,19 @@ def train_model(optimizer="adam", lr=None, epochs=15, batch_size=128,
     print(f"  train: {len(Y_tr)}  |  val: {len(Y_val)}"
           f"  |  test: {len(Y_te) if Y_te is not None else 'not found'}")
 
-    model = CNN(seed=seed)
-    opt = make_optimizer(optimizer, model.params)   
+    opt = make_optimizer(optimizer, model.params)
     rng = np.random.default_rng(seed)
+    # A dedicated RNG keeps the batch order the same as the baseline.
+    augmentation_rng = np.random.default_rng([seed, 1]) if augment_shift else None
     m = len(Y_tr)
     show_progress = sys.stdout.isatty()
 
     print(f"\n{model.summary()}")
+    backend = "NumPy + Numba" if use_numba else "NumPy"
     print(f"\nTraining: optimizer={optimizer}, lr={lr:g}, batch_size={batch_size}, "
-          f"max epochs={epochs}, patience={patience}")
+          f"max epochs={epochs}, patience={patience}, backend={backend}")
+    if augmentation_rng is not None:
+        print(f"Training augmentation: random shifts up to {augment_shift} px per axis, p=0.5")
     print("-" * 84)
     print(f"{'epoch':>10} | {'train loss':>10} {'train acc':>10} | "
           f"{'val loss':>10} {'val acc':>10} | {'lr':>10} | {'time':>10}")
@@ -80,7 +110,10 @@ def train_model(optimizer="adam", lr=None, epochs=15, batch_size=128,
 
         for b, start in enumerate(range(0, m, batch_size)):
             idx = perm[start:start + batch_size]
-            X_batch, Y_batch = to_batch(X_tr[idx]), Y_tr[idx]
+            raw_batch = X_tr[idx]
+            if augmentation_rng is not None:
+                raw_batch = shift_training_images(raw_batch, augment_shift, augmentation_rng)
+            X_batch, Y_batch = to_batch(raw_batch), Y_tr[idx]
 
             P = model.forward(X_batch, training=True)
             loss_sum += cross_entropy(P, Y_batch) * Y_batch.size
