@@ -1,5 +1,7 @@
 # EMNIST Handwritten Character Recognition — Pure NumPy
 
+**Release v1.0.0.** [Course project report](docs/PROJECT_REPORT.md)
+
 An **Introduction to Artificial Intelligence** coursework project that implements two neural networks — a **Multi-Layer Perceptron (MLP)** and a **Convolutional Neural Network (CNN)** — entirely from scratch using **NumPy**.
 
 The project performs handwritten character recognition using the **EMNIST Balanced** dataset, supporting **47 character classes**, including digits and English letters.
@@ -21,7 +23,7 @@ The project performs handwritten character recognition using the **EMNIST Balanc
 
 - **Memory Optimized**
   - Reads EMNIST data directly from compressed `.gz` files
-  - Processes data using mini-batches instead of loading the entire dataset into memory
+  - Stores loaded images as `uint8` and converts each mini-batch to normalized `float32` values
 
 - **47 Character Classes**
   - Based on the EMNIST Balanced dataset
@@ -209,7 +211,7 @@ Launch the desktop drawing interface to test handwriting interactively and compa
 python main.py --mode app
 ```
 
-*(Running `python main.py` without arguments or `python main.py --mode ui` also opens the GUI. Tkinter ships built-in with standard Python on Windows/macOS, so no extra package installation is needed.)*
+Running `python main.py` without arguments or `python main.py --mode ui` also opens the GUI. The two trained weight files ship with the project, so the GUI and image prediction commands can run before any dataset download. The GUI requires a desktop session and a Python installation with Tkinter. Some Linux distributions package Tkinter separately.
 
 **Controls & Features:**
 - **Left mouse drag**: Draw strokes on the canvas (predictions update live as you write)
@@ -315,9 +317,7 @@ weights in `saved_models/`. Accuracy is measured on the EMNIST Balanced test set
 | MLP | 213,039 | 32 (early stopping) | 24 (84.44%) | 84.38% | ~4 s |
 | CNN | 211,695 | 15 | 15 (88.46%) | 87.90% | ~110 s |
 
-With almost the same number of parameters, the CNN is more accurate because its convolutions look at local
-patches and share their weights across the image. The CNN was still improving at epoch 15, so
-`--epochs 25` may gain a little more. Times depend on the CPU and the NumPy build.
+Re-evaluating the bundled checkpoints gave 15,864 correct predictions for the MLP and 16,526 for the CNN. The CNN gained 3.52 percentage points of test accuracy. Times in the table come from the original training runs and depend on the CPU and NumPy build.
 
 ### Adding a New Model
 
